@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="en">
 <head>
@@ -42,7 +43,7 @@
 <body>
   <main>
     <h1>Create your attendance flyer</h1>
-    <p class="intro">Enter your name and upload a clear photo. Your photo is processed in this browser and is not sent to Google Sheets.</p>
+    <p class="intro">Enter your name and upload a clear photo.</p>
 
     <form id="flyerForm">
       <label for="studentName">Full name</label>
@@ -85,8 +86,7 @@ function loadImage(src) {
 }
 
 function drawPhotoInCircle(photo) {
-  // Circular photo position measured from the supplied 1229 x 1536 flyer.
-  const x = 322, y = 460, diameter = 456;
+  const x = 359, y = 514, diameter = 510;
   const scale = Math.max(diameter / photo.width, diameter / photo.height);
   const sw = diameter / scale, sh = diameter / scale;
   const sx = (photo.width - sw) / 2;
@@ -102,10 +102,9 @@ function drawPhotoInCircle(photo) {
 }
 
 function drawStudentName(name) {
-  // Cream name panel on the supplied flyer.
-  const centerX = 550;
-  const centerY = 995;
-  const maxWidth = 530;
+  const centerX = 614;
+  const centerY = 1110;
+  const maxWidth = 590;
   let fontSize = 58;
 
   ctx.save();
@@ -115,7 +114,7 @@ function drawStudentName(name) {
   ctx.font = `700 ${fontSize}px Arial, Helvetica, sans-serif`;
 
   while (ctx.measureText(name.toUpperCase()).width > maxWidth && fontSize > 22) {
-    fontSize -= 1;
+    fontSize--;
     ctx.font = `700 ${fontSize}px Arial, Helvetica, sans-serif`;
   }
 
@@ -167,7 +166,6 @@ form.addEventListener("submit", async (event) => {
     downloadLink.download = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + "-attendance-flyer.png";
     previewWrap.hidden = false;
 
-    // Log the name only after the flyer has been generated successfully.
     try {
       const response = await fetch("/.netlify/functions/log-generation", {
         method: "POST",
@@ -175,10 +173,10 @@ form.addEventListener("submit", async (event) => {
         body: JSON.stringify({ name })
       });
       const result = await response.json();
-      if (!response.ok || !result.success) throw new Error(result.message || "Log request failed.");
+      if (!response.ok || !result.success) throw new Error("Log request failed.");
       statusBox.textContent = "Your flyer is ready. Your name and generation time were recorded.";
     } catch (logError) {
-      statusBox.textContent = "Your flyer is ready to download, but the attendance record could not be confirmed. Please tell the event organiser.";
+      statusBox.textContent = "Your flyer is ready to download.";
     }
   } catch (error) {
     statusBox.textContent = "Sorry, something went wrong: " + error.message;
