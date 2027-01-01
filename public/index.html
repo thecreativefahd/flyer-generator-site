@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>I'm Attending! — Flyer Generator</title>
+  <style>
+    :root { --green:#00552f; --yellow:#ffd429; --ink:#153b2a; }
+    * { box-sizing:border-box; }
+    body {
+      margin:0; min-height:100vh; padding:28px 16px;
+      font-family:Arial,Helvetica,sans-serif; color:var(--ink);
+      background:#fff9dc;
+    }
+    main {
+      width:min(100%,560px); margin:0 auto; padding:24px;
+      background:#fff; border-radius:20px;
+      box-shadow:0 10px 35px rgba(0,0,0,.09);
+    }
+    h1 { margin:0 0 8px; color:var(--green); font-size:1.55rem; }
+    .intro { margin:0 0 22px; line-height:1.5; color:#526158; }
+    label { display:block; margin:17px 0 8px; font-weight:700; }
+    input[type="text"], input[type="file"] {
+      width:100%; padding:13px; border:1px solid #cbd7ce;
+      border-radius:10px; font:inherit; background:#fff;
+    }
+    input[type="file"] { padding:10px; }
+    button, .download {
+      display:block; width:100%; margin-top:18px; padding:14px 18px;
+      border:0; border-radius:10px; background:var(--green);
+      color:#fff; font-size:1rem; font-weight:700; text-align:center;
+      text-decoration:none; cursor:pointer;
+    }
+    button:disabled { opacity:.55; cursor:wait; }
+    #status { min-height:24px; margin-top:14px; line-height:1.45; font-size:.94rem; }
+    .preview-wrap { margin-top:20px; }
+    .preview-wrap img { display:block; width:100%; height:auto; border-radius:8px; }
+    .small { margin-top:8px; color:#68766d; font-size:.85rem; line-height:1.4; }
+    canvas { display:none; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Create your attendance flyer</h1>
+    <p class="intro">Enter your name and upload a clear photo. Your photo is processed in this browser and is not sent to Google Sheets.</p>
+
+    <form id="flyerForm">
+      <label for="studentName">Full name</label>
+      <input id="studentName" type="text" maxlength="100" autocomplete="name"
+             placeholder="Enter your full name" required>
+
+      <label for="studentPhoto">Your photograph</label>
+      <input id="studentPhoto" type="file" accept="image/*" required>
+      <p class="small">Use a clear, front-facing photo. The photo will be cropped into the circular area.</p>
+
+      <button id="generateBtn" type="submit">Generate my flyer</button>
+    </form>
+
+    <p id="status" role="status" aria-live="polite"></p>
+    <div class="preview-wrap" id="previewWrap" hidden>
+      <img id="preview" alt="Your generated attendance flyer">
+      <a id="downloadLink" class="download" download="my-attendance-flyer.png">Download PNG</a>
+    </div>
+    <canvas id="flyerCanvas" width="1229" height="1536"></canvas>
+  </main>
+
+<script>
+const TEMPLATE_URL = "./flyer-template.jpg";
+const canvas = document.getElementById("flyerCanvas");
+const ctx = canvas.getContext("2d");
+const form = document.getElementById("flyerForm");
+const statusBox = document.getElementById("status");
+const button = document.getElementById("generateBtn");
+const preview = document.getElementById("preview");
+const previewWrap = document.getElementById("previewWrap");
+const downloadLink = document.getElementById("downloadLink");
+
+function loadImage(src) {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error("Could not load an image."));
+    image.src = src;
+  });
+}
+
+function drawPhotoInCircle(photo) {
+  // Circular photo position measured from the supplied 1229 x 1536 flyer.
+  const x = 322, y = 460, diameter = 456;
+  const scale = Math.max(diameter / photo.width, diameter / photo.height);
+  const sw = diameter / scale, sh = diameter / scale;
+  const sx = (photo.width - sw) / 2;
+  const sy = (photo.height - sh) / 2;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(x + diameter / 2, y + diameter / 2, diameter / 2, 0, Math.PI * 2);
+  ctx.closePath();
+  ctx.clip();
+  ctx.drawImage(photo, sx, sy, sw, sh, x, y, diameter, diameter);
+  ctx.restore();
+}
+
+function drawStudentName(name) {
+  // Cream name panel on the supplied flyer.
+  const centerX = 550;
+  const centerY = 995;
+  const maxWidth = 530;
+  let fontSize = 58;
+
+  ctx.save();
+  ctx.fillStyle = "#00552f";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = `700 ${fontSize}px Arial, Helvetica, sans-serif`;
+
+  while (ctx.measureText(name.toUpperCase()).width > maxWidth && fontSize > 22) {
+    fontSize -= 1;
+    ctx.font = `700 ${fontSize}px Arial, Helvetica, sans-serif`;
+  }
+
+  ctx.fillText(name.toUpperCase(), centerX, centerY, maxWidth);
+  ctx.restore();
+}
+
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const name = document.getElementById("studentName").value.trim();
+  const file = document.getElementById("studentPhoto").files[0];
+
+  if (!name || name.length > 100) {
+    statusBox.textContent = "Please enter a valid name (maximum 100 characters).";
+    return;
+  }
+  if (!file || !file.type.startsWith("image/")) {
+    statusBox.textContent = "Please choose an image file.";
+    return;
+  }
+
+  button.disabled = true;
+  statusBox.textContent = "Creating your flyer…";
+  previewWrap.hidden = true;
+
+  try {
+    const template = await loadImage(TEMPLATE_URL);
+    const photoUrl = URL.createObjectURL(file);
+    let photo;
+    try {
+      photo = await loadImage(photoUrl);
+    } finally {
+      URL.revokeObjectURL(photoUrl);
+    }
+
+    canvas.width = 1229;
+    canvas.height = 1536;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(template, 0, 0, canvas.width, canvas.height);
+    drawPhotoInCircle(photo);
+    drawStudentName(name);
+
+    const pngBlob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+    if (!pngBlob) throw new Error("The flyer image could not be created.");
+
+    const pngUrl = URL.createObjectURL(pngBlob);
+    preview.src = pngUrl;
+    downloadLink.href = pngUrl;
+    downloadLink.download = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + "-attendance-flyer.png";
+    previewWrap.hidden = false;
+
+    // Log the name only after the flyer has been generated successfully.
+    try {
+      const response = await fetch("/.netlify/functions/log-generation", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name })
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.message || "Log request failed.");
+      statusBox.textContent = "Your flyer is ready. Your name and generation time were recorded.";
+    } catch (logError) {
+      statusBox.textContent = "Your flyer is ready to download, but the attendance record could not be confirmed. Please tell the event organiser.";
+    }
+  } catch (error) {
+    statusBox.textContent = "Sorry, something went wrong: " + error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+</script>
+</body>
+</html>
